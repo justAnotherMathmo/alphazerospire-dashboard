@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AlphaZeroSpire — Live A20H Training Dashboard</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">▲</div>
+        <div>
+          <div class="brand-title">
+            <h1>AlphaZeroSpire</h1>
+            <span id="status-badge" class="badge badge-idle">LOADING</span>
+          </div>
+          <p id="subtitle" class="subtitle">Multi-Character A20H PPO + ScenarioBank Telemetry</p>
+        </div>
+      </div>
+
+      <div class="controls">
+        <div class="control-group">
+          <label for="run-select">Run</label>
+          <select id="run-select"></select>
+        </div>
+        <div class="control-group">
+          <label for="smooth-select">Smooth</label>
+          <select id="smooth-select">
+            <option value="1">Raw</option>
+            <option value="5" selected>MA-5</option>
+            <option value="15">MA-15</option>
+            <option value="30">MA-30</option>
+          </select>
+        </div>
+        <button id="live-toggle" class="btn btn-live active" title="Toggle 15s auto-refresh">
+          <span class="dot"></span>
+          <span id="live-label">Auto · 15s</span>
+        </button>
+        <button id="refresh-btn" class="btn" title="Refresh data now">↻ Refresh</button>
+      </div>
+    </header>
+
+    <section class="meta-strip">
+      <div id="gpu-pill" class="meta-pill">GPU: —</div>
+      <div id="updated-pill" class="meta-pill">Updated: —</div>
+      <div id="throughput-pill" class="meta-pill">Throughput: —</div>
+      <div id="shaping-pill" class="meta-pill">Shaping: —</div>
+    </section>
+
+    <section id="kpi-grid" class="kpi-grid"></section>
+
+    <section class="section">
+      <div class="section-head">
+        <h2>Character Progress &amp; Ascension Curricula</h2>
+        <span class="section-hint">Independent A0 → A5 → A10 → A15 → A17 → A18 → A19 → A20 ladder</span>
+      </div>
+      <div id="char-grid" class="char-grid"></div>
+    </section>
+
+    <section class="section">
+      <div class="section-head">
+        <h2>Training &amp; Evaluation Curves</h2>
+        <span class="section-hint">Hover or tap any chart to inspect exact iteration values</span>
+      </div>
+      <div class="chart-grid">
+        <div class="card chart-card">
+          <div class="card-head">
+            <h3>Floor Progression</h3>
+            <div class="legend" id="legend-floor"></div>
+          </div>
+          <div class="chart-wrap"><canvas id="chart-floor"></canvas></div>
+        </div>
+
+        <div class="card chart-card">
+          <div class="card-head">
+            <h3>Per-Character Full-Run Floor</h3>
+            <div class="legend" id="legend-char-floor"></div>
+          </div>
+          <div class="chart-wrap"><canvas id="chart-char-floor"></canvas></div>
+        </div>
+
+        <div class="card chart-card">
+          <div class="card-head">
+            <h3>Victory &amp; Act 3 Clear Rates (%)</h3>
+            <div class="legend" id="legend-winrate"></div>
+          </div>
+          <div class="chart-wrap"><canvas id="chart-winrate"></canvas></div>
+        </div>
+
+        <div class="card chart-card">
+          <div class="card-head">
+            <h3>Greedy Eval Mean Floor by Character</h3>
+            <div class="legend" id="legend-eval-char"></div>
+          </div>
+          <div class="chart-wrap"><canvas id="chart-eval-char"></canvas></div>
+        </div>
+
+        <div class="card chart-card">
+          <div class="card-head">
+            <h3>Value, Aux &amp; Dynamics Losses <span class="pill-subtle" id="loss-scale-pill">log</span></h3>
+            <div class="legend" id="legend-loss"></div>
+          </div>
+          <div class="chart-wrap"><canvas id="chart-loss"></canvas></div>
+        </div>
+
+        <div class="card chart-card">
+          <div class="card-head">
+            <h3>5-Head Auxiliary Loss Breakdown <span class="pill-subtle">log</span></h3>
+            <div class="legend" id="legend-aux5"></div>
+          </div>
+          <div class="chart-wrap"><canvas id="chart-aux5"></canvas></div>
+        </div>
+
+        <div class="card chart-card chart-wide">
+          <div class="card-head">
+            <h3>Multi-Horizon Forward Losses (+5 / +20 / +75 / +200 steps) <span class="pill-subtle">log</span></h3>
+            <div class="legend" id="legend-horizon"></div>
+          </div>
+          <div class="chart-wrap"><canvas id="chart-horizon"></canvas></div>
+        </div>
+
+        <div class="card chart-card">
+          <div class="card-head">
+            <h3>Policy Health (Approx KL &amp; Entropy)</h3>
+            <div class="legend" id="legend-kl"></div>
+          </div>
+          <div class="chart-wrap"><canvas id="chart-kl"></canvas></div>
+        </div>
+
+        <div class="card chart-card">
+          <div class="card-head">
+            <h3>Missed Guaranteed Lethal Rate (%) <span class="pill-subtle">eval-only</span></h3>
+            <div class="legend" id="legend-lethal"></div>
+          </div>
+          <div class="chart-wrap"><canvas id="chart-lethal"></canvas></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="bottom-grid">
+      <div class="card">
+        <div class="card-head">
+          <h3 id="feed-title">Recent Notable Runs &amp; Wins</h3>
+          <div class="tab-bar">
+            <button class="tab active" data-feed="notable">Highlights</button>
+            <button class="tab" data-feed="recent">Latest Feed</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Iter</th>
+                <th>Char</th>
+                <th>Asc</th>
+                <th>Mode</th>
+                <th>Floor</th>
+                <th>Keys</th>
+                <th>Result</th>
+              </tr>
+            </thead>
+            <tbody id="feed-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="side-stack">
+        <div class="card">
+          <div class="card-head">
+            <h3>ScenarioBank Coverage</h3>
+            <span id="bank-badge" class="pill-subtle">—</span>
+          </div>
+          <div id="bank-matrix"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h3>Live Console Tail</h3>
+            <span class="pill-subtle">stdout</span>
+          </div>
+          <pre id="console-tail" class="console-box">Waiting for data…</pre>
+        </div>
+      </div>
+    </section>
+
+    <footer class="footer">
+      <span>Static site · reads <code>data/summary.json</code> (auto-exported by <code>dashboard/export_data.py</code>)</span>
+      <span id="footer-stats"></span>
+    </footer>
+  </div>
+
+  <div id="tooltip" class="tooltip hidden"></div>
+  <!-- Optional file:// fallback emitted alongside summary.json -->
+  <script src="data/summary.js"></script>
+  <script src="app.js?v=5"></script>
+</body>
+</html>
